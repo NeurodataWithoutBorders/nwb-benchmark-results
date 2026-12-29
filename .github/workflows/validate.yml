@@ -1,0 +1,53 @@
+name: Validate Records
+
+on:
+  pull_request:
+    paths:
+      - 'results/**'
+      - 'machines/**'
+      - 'environments/**'
+      - '.github/workflows/validate.yml'
+  # The benchmark runners commit their results straight to `dev`. This marks a bad commit, but cannot block it.
+  push:
+    branches:
+      - dev
+    paths:
+      - 'results/**'
+      - 'machines/**'
+      - 'environments/**'
+      - '.github/workflows/validate.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install nwb-benchmarks
+        run: |
+          git clone --depth 1 https://github.com/NeurodataWithoutBorders/nwb-benchmarks "$RUNNER_TEMP/nwb-benchmarks"
+          cd "$RUNNER_TEMP/nwb-benchmarks"
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet . --group database --group figures
+
+      # Only the records that this pull request or push adds or changes
+      - name: Validate the new records
+        env:
+          # A pull request is checked out as a merge commit, whose first parent is the base branch
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+        run: |
+          git diff --name-only --diff-filter=d -z "$BASE" HEAD -- results machines environments > "$RUNNER_TEMP/new-records"
+          xargs -0 --no-run-if-empty nwb_benchmarks validate < "$RUNNER_TEMP/new-records"
