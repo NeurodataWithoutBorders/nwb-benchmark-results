@@ -13,6 +13,7 @@ def check(path: pathlib.Path) -> None:
     folder = path.parts[0]
     record = {"results": Results, "machines": Machine, "environments": Environment}[folder].safe_load_from_json(path)
     assert record is not None, "nwb-benchmarks skips this file: its version is too old or its structure is unknown"
+    record.to_dataframe()  # What the analysis does next, which fails for values of mixed types
 
     content = json.loads(path.read_text())
     if folder == "results":
@@ -22,7 +23,8 @@ def check(path: pathlib.Path) -> None:
             assert reference.exists(), f"refers to {reference}, which does not exist"
     else:
         get_checksum = get_machine_file_checksum if folder == "machines" else get_dictionary_checksum
-        assert path.stem.endswith(f"-{get_checksum(content)}"), "the ID in the file name does not match the content"
+        name = f"{folder.removesuffix('s')}-{get_checksum(content)}.json"
+        assert path.name == name, f"the file name does not match the content, which gives {name}"
     if folder == "environments":
         assert hasattr(record, "pynwb"), "does not list pynwb, so the benchmarks did not run in this environment"
 
