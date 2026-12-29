@@ -6,7 +6,6 @@ on:
       - 'results/**'
       - 'machines/**'
       - 'environments/**'
-      - '.github/scripts/**'
       - '.github/workflows/validate.yml'
   # The benchmark runners commit their results straight to `dev`. This marks a bad commit, but cannot block it.
   push:
@@ -16,7 +15,6 @@ on:
       - 'results/**'
       - 'machines/**'
       - 'environments/**'
-      - '.github/scripts/**'
       - '.github/workflows/validate.yml'
 
 permissions:
@@ -52,4 +50,4 @@ jobs:
           BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
         run: |
           git diff --name-only --diff-filter=d -z "$BASE" HEAD -- results machines environments > "$RUNNER_TEMP/new-records"
-          xargs -0 --no-run-if-empty python .github/scripts/validate_records.py < "$RUNNER_TEMP/new-records"
+          xargs -0 --no-run-if-empty nwb_benchmarks validate < "$RUNNER_TEMP/new-records"
